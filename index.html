@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SmartTransit AI — Coruscant Transit Command</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+/* ── THEME VARIABLES ── */
+[data-theme="dark"] {
+  --bg-deep: #030810;
+  --bg-panel: #060e1c;
+  --bg-card: #0a1628;
+  --bg-card2: #0d1e35;
+  --cyan: #00d4ff;
+  --cyan-dim: #0099bb;
+  --cyan-glow: rgba(0,212,255,0.15);
+  --amber: #ffaa00;
+  --red: #ff3355;
+  --green: #00ff88;
+  --purple: #a855f7;
+  --border: rgba(0,212,255,0.2);
+  --border-bright: rgba(0,212,255,0.5);
+  --text-primary: #e8f4ff;
+  --text-secondary: #7aa8cc;
+  --text-dim: #3d6080;
+  --grid-color: rgba(0,212,255,0.08);
+  --tick-color: #3d6080;
+  --tooltip-bg: #0a1628;
+  --chart-grid: rgba(0,212,255,0.08);
+  --scanline: rgba(0,0,0,0.03);
+  --shadow: 0 4px 24px rgba(0,0,0,0.5);
+}
+[data-theme="light"] {
+  --bg-deep: #f0f4f8;
+  --bg-panel: #ffffff;
+  --bg-card: #f7fafc;
+  --bg-card2: #eef3f8;
+  --cyan: #0077aa;
+  --cyan-dim: #005588;
+  --cyan-glow: rgba(0,119,170,0.1);
+  --amber: #cc7700;
+  --red: #cc1133;
+  --green: #007744;
+  --purple: #7c3aed;
+  --border: rgba(0,119,170,0.2);
+  --border-bright: rgba(0,119,170,0.4);
+  --text-primary: #0d1e35;
+  --text-secondary: #336688;
+  --text-dim: #7aa0bb;
+  --grid-color: rgba(0,119,170,0.08);
+  --tick-color: #7aa0bb;
+  --tooltip-bg: #ffffff;
+  --chart-grid: rgba(0,0,0,0.07);
+  --scanline: transparent;
+  --shadow: 0 4px 24px rgba(0,0,0,0.08);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html,body { height:100%; background:var(--bg-deep); color:var(--text-primary); font-family:'Rajdhani',sans-serif; overflow:hidden; transition:background 0.3s, color 0.3s; }
+
+body::before {
+  content:''; position:fixed; inset:0; z-index:9999; pointer-events:none;
+  background: repeating-linear-gradient(0deg,transparent,transparent 2px,var(--scanline) 2px,var(--scanline) 4px);
+}
+
+/* ── THEME TOGGLE ── */
+.theme-toggle {
+  display:flex; align-items:center; gap:8px; cursor:pointer;
+  background:var(--bg-card2); border:1px solid var(--border); padding:5px 12px;
+  font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--text-secondary);
+  transition:all 0.2s; user-select:none;
+}
+.theme-toggle:hover { border-color:var(--cyan); color:var(--cyan); }
+.theme-toggle-icon { font-size:14px; transition:transform 0.4s; }
+[data-theme="light"] .theme-toggle-icon { transform:rotate(180deg); }
+
+/* ── LOGIN ── */
+#loginScreen {
+  position:fixed; inset:0; z-index:1000;
+  display:flex; align-items:center; justify-content:center;
+  background: var(--bg-deep);
+}
+[data-theme="dark"] #loginScreen { background:radial-gradient(ellipse at 50% 40%, #041428 0%, #030810 70%); }
+.login-grid {
+  position:absolute; inset:0; overflow:hidden; opacity:0.3;
+  background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:60px 60px; animation:gridPulse 4s ease-in-out infinite;
+}
+[data-theme="light"] .login-grid { opacity:0.5; }
+@keyframes gridPulse { 0%,100%{opacity:0.3} 50%{opacity:0.5} }
+.login-box {
+  position:relative; width:440px;
+  background:var(--bg-panel); border:1px solid var(--border-bright);
+  box-shadow:0 0 60px var(--cyan-glow), inset 0 1px 0 var(--border-bright);
+  padding:48px; animation:loginReveal 0.8s ease forwards;
+}
+@keyframes loginReveal { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+.login-box::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,var(--cyan),transparent); animation:scanLine 3s ease-in-out infinite; }
+@keyframes scanLine { 0%,100%{opacity:0.5} 50%{opacity:1} }
+.login-logo { text-align:center; margin-bottom:36px; }
+.login-logo-icon { width:72px; height:72px; margin:0 auto 16px; border:2px solid var(--cyan); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:28px; box-shadow:0 0 30px var(--cyan-glow); animation:iconPulse 2s ease-in-out infinite; }
+@keyframes iconPulse { 0%,100%{box-shadow:0 0 30px var(--cyan-glow)} 50%{box-shadow:0 0 50px rgba(0,212,255,0.5)} }
+.login-logo h1 { font-family:'Orbitron',monospace; font-size:20px; color:var(--cyan); letter-spacing:3px; margin-bottom:4px; }
+.login-logo p { font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--text-secondary); letter-spacing:2px; }
+.login-subtitle { font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--text-dim); text-align:center; margin-bottom:32px; }
+.form-group { margin-bottom:20px; }
+.form-group label { display:block; font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--cyan); letter-spacing:2px; margin-bottom:8px; }
+.form-group input { width:100%; padding:12px 16px; background:var(--bg-card2); border:1px solid var(--border); color:var(--text-primary); font-family:'Share Tech Mono',monospace; font-size:13px; outline:none; transition:all 0.3s; }
+.form-group input:focus { border-color:var(--cyan); box-shadow:0 0 20px var(--cyan-glow); }
+.form-group input::placeholder { color:var(--text-dim); }
+.login-btn { width:100%; padding:14px; margin-top:8px; background:var(--bg-card2); border:1px solid var(--cyan); color:var(--cyan); font-family:'Orbitron',monospace; font-size:13px; letter-spacing:3px; cursor:pointer; transition:all 0.3s; }
+.login-btn:hover { background:var(--cyan-glow); box-shadow:0 0 30px var(--cyan-glow); }
+.demo-link { text-align:center; margin-top:20px; }
+.demo-link a { font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--text-secondary); cursor:pointer; border-bottom:1px dashed var(--text-dim); padding-bottom:2px; transition:color 0.3s; }
+.demo-link a:hover { color:var(--cyan); }
+.login-status { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--green); text-align:center; margin-top:24px; }
+.login-theme { position:absolute; top:16px; right:16px; }
+
+/* ── APP SHELL ── */
+#appShell { display:none; height:100vh; flex-direction:column; }
+#appShell.active { display:flex; }
+
+/* ── TOPBAR ── */
+.topbar { height:56px; background:var(--bg-panel); border-bottom:1px solid var(--border); display:flex; align-items:center; padding:0 20px; gap:16px; flex-shrink:0; position:relative; z-index:100; }
+.topbar::after { content:''; position:absolute; bottom:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,var(--cyan),var(--amber),var(--cyan),transparent); opacity:0.5; }
+.topbar-brand { display:flex; align-items:center; gap:10px; margin-right:24px; flex-shrink:0; }
+.topbar-brand-icon { width:32px; height:32px; border:1px solid var(--cyan); border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:0 0 10px var(--cyan-glow); }
+.topbar-brand-text h2 { font-family:'Orbitron',monospace; font-size:12px; color:var(--cyan); letter-spacing:2px; }
+.topbar-brand-text p { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-dim); }
+.topbar-nav { display:flex; gap:2px; flex:1; overflow-x:auto; }
+.topbar-nav::-webkit-scrollbar { display:none; }
+.nav-btn { padding:6px 12px; font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:1px; color:var(--text-secondary); background:transparent; border:none; cursor:pointer; position:relative; transition:color 0.2s; white-space:nowrap; display:flex; align-items:center; gap:5px; }
+.nav-btn:hover { color:var(--cyan); }
+.nav-btn.active { color:var(--cyan); }
+.nav-btn.active::after { content:''; position:absolute; bottom:-1px; left:0; right:0; height:2px; background:var(--cyan); box-shadow:0 0 8px var(--cyan); }
+.topbar-right { display:flex; align-items:center; gap:12px; margin-left:auto; flex-shrink:0; }
+.live-badge { display:flex; align-items:center; gap:6px; font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--green); }
+.live-dot { width:6px; height:6px; background:var(--green); border-radius:50%; animation:livePulse 1.5s ease-in-out infinite; }
+@keyframes livePulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.7)} }
+.topbar-time { font-family:'Share Tech Mono',monospace; font-size:13px; color:var(--text-primary); }
+.logout-btn { padding:5px 10px; font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--red); border:1px solid rgba(255,51,85,0.4); background:transparent; cursor:pointer; transition:all 0.2s; }
+.logout-btn:hover { background:rgba(255,51,85,0.1); }
+
+/* ── LAYOUT ── */
+.main-layout { display:flex; flex:1; overflow:hidden; }
+.sidebar { width:190px; background:var(--bg-panel); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:14px 0; flex-shrink:0; overflow-y:auto; }
+.sidebar::-webkit-scrollbar { width:3px; }
+.sidebar::-webkit-scrollbar-thumb { background:var(--border); }
+.sidebar-section { padding:0 10px; margin-bottom:6px; }
+.sidebar-label { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-dim); letter-spacing:2px; padding:0 8px; margin-bottom:3px; }
+.sidebar-item { display:flex; align-items:center; gap:8px; padding:8px 10px; font-family:'Rajdhani',sans-serif; font-size:13px; font-weight:500; color:var(--text-secondary); cursor:pointer; border-radius:2px; transition:all 0.2s; position:relative; border:1px solid transparent; }
+.sidebar-item:hover { color:var(--text-primary); background:var(--cyan-glow); }
+.sidebar-item.active { color:var(--cyan); background:var(--cyan-glow); border-color:var(--border); }
+.sidebar-item.active::before { content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--cyan); box-shadow:0 0 8px var(--cyan); }
+.sidebar-icon { font-size:13px; width:16px; text-align:center; }
+.sidebar-badge { margin-left:auto; background:var(--red); color:white; font-family:'Share Tech Mono',monospace; font-size:9px; padding:2px 5px; }
+.sidebar-divider { height:1px; background:var(--border); margin:10px; }
+
+/* ── CONTENT ── */
+.content { flex:1; overflow-y:auto; padding:18px; background:var(--bg-deep); }
+.content::-webkit-scrollbar { width:4px; }
+.content::-webkit-scrollbar-thumb { background:var(--border-bright); }
+
+/* ── PAGES ── */
+.page { display:none; animation:pageIn 0.3s ease; }
+.page.active { display:block; }
+@keyframes pageIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+.page-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; flex-wrap:wrap; gap:10px; }
+.page-title h2 { font-family:'Orbitron',monospace; font-size:14px; color:var(--text-primary); letter-spacing:2px; }
+.page-title p { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--text-secondary); margin-top:3px; }
+.page-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.btn { padding:7px 14px; font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:1px; cursor:pointer; border:1px solid; transition:all 0.2s; background:transparent; }
+.btn-primary { color:var(--cyan); border-color:var(--cyan); }
+.btn-primary:hover { background:var(--cyan-glow); }
+.btn-amber { color:var(--amber); border-color:var(--amber); }
+.btn-amber:hover { background:rgba(255,170,0,0.1); }
+.btn-green { color:var(--green); border-color:var(--green); }
+.btn-green:hover { background:rgba(0,255,136,0.1); }
+
+/* ── GRIDS ── */
+.grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+.grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:16px; }
+.grid-2 { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; margin-bottom:16px; }
+.grid-2-1 { display:grid; grid-template-columns:2fr 1fr; gap:14px; margin-bottom:16px; }
+
+/* ── METRIC CARDS ── */
+.metric-card { background:var(--bg-card); border:1px solid var(--border); padding:14px; position:relative; overflow:hidden; transition:background 0.3s,border 0.3s; }
+.metric-card::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,var(--cyan),transparent); opacity:0.5; }
+.metric-label { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-dim); letter-spacing:2px; margin-bottom:7px; }
+.metric-value { font-family:'Orbitron',monospace; font-size:22px; color:var(--text-primary); letter-spacing:1px; }
+.metric-unit { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--text-secondary); margin-left:3px; }
+.metric-change { font-family:'Share Tech Mono',monospace; font-size:10px; margin-top:5px; }
+.metric-icon { position:absolute; right:14px; top:50%; transform:translateY(-50%); font-size:26px; opacity:0.12; }
+.change-up { color:var(--green); }
+.change-down { color:var(--red); }
+
+/* ── PANELS ── */
+.panel { background:var(--bg-card); border:1px solid var(--border); margin-bottom:14px; transition:background 0.3s,border 0.3s; }
+.panel-header { padding:11px 14px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.panel-header h3 { font-family:'Orbitron',monospace; font-size:11px; color:var(--cyan); letter-spacing:2px; }
+.panel-body { padding:14px; }
+.panel-tag { font-family:'Share Tech Mono',monospace; font-size:9px; padding:2px 7px; border:1px solid; border-radius:2px; white-space:nowrap; }
+.tag-cyan { color:var(--cyan); border-color:var(--cyan); background:var(--cyan-glow); }
+.tag-green { color:var(--green); border-color:var(--green); background:rgba(0,255,136,0.08); }
+.tag-amber { color:var(--amber); border-color:var(--amber); background:rgba(255,170,0,0.08); }
+.tag-red { color:var(--red); border-color:var(--red); background:rgba(255,51,85,0.08); }
+
+/* ── HEATMAP ── */
+.city-map { width:100%; height:320px; position:relative; background:var(--bg-card2); overflow:hidden; }
+.map-grid { position:absolute; inset:0; background-image:linear-gradient(var(--grid-color) 1px,transparent 1px),linear-gradient(90deg,var(--grid-color) 1px,transparent 1px); background-size:40px 40px; }
+.heat-zone { position:absolute; border-radius:50%; pointer-events:none; transform:translate(-50%,-50%); }
+.heat-high { background:radial-gradient(circle,rgba(255,51,85,0.55) 0%,rgba(255,51,85,0.15) 50%,transparent 70%); }
+.heat-med { background:radial-gradient(circle,rgba(255,170,0,0.45) 0%,rgba(255,170,0,0.12) 50%,transparent 70%); }
+.heat-low { background:radial-gradient(circle,rgba(0,212,255,0.35) 0%,rgba(0,212,255,0.08) 50%,transparent 70%); }
+.map-station { position:absolute; transform:translate(-50%,-50%); cursor:pointer; z-index:5; }
+.station-dot { width:7px; height:7px; border-radius:50%; border:1px solid rgba(255,255,255,0.6); }
+.station-label { position:absolute; left:10px; top:-4px; font-family:'Share Tech Mono',monospace; font-size:8px; color:var(--text-secondary); white-space:nowrap; }
+.vehicle-marker { position:absolute; transform:translate(-50%,-50%); font-size:13px; z-index:10; animation:vehicleFloat 3s ease-in-out infinite; }
+@keyframes vehicleFloat { 0%,100%{transform:translate(-50%,-50%)} 50%{transform:translate(-50%,-58%)} }
+.heatmap-legend { position:absolute; bottom:10px; left:10px; display:flex; gap:10px; }
+.legend-item { display:flex; align-items:center; gap:4px; font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-secondary); background:var(--bg-deep); padding:3px 7px; border:1px solid var(--border); }
+.legend-dot { width:7px; height:7px; border-radius:50%; }
+.map-overlay { position:absolute; top:10px; right:10px; background:var(--bg-card); border:1px solid var(--border); padding:8px 12px; }
+.map-overlay p { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-secondary); margin-bottom:3px; }
+.map-overlay span { color:var(--cyan); }
+
+/* ── DATA TABLE ── */
+.data-table { width:100%; border-collapse:collapse; }
+.data-table th { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-dim); letter-spacing:1px; padding:7px 10px; border-bottom:1px solid var(--border); text-align:left; background:var(--bg-card2); }
+.data-table td { font-family:'Rajdhani',sans-serif; font-size:13px; padding:9px 10px; border-bottom:1px solid rgba(0,212,255,0.05); color:var(--text-secondary); }
+.data-table tr:hover td { background:var(--cyan-glow); color:var(--text-primary); }
+.td-route { font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--cyan); font-weight:600; }
+.table-scroll { overflow-x:auto; }
+
+/* ── DEMAND BAR ── */
+.demand-bar { display:flex; align-items:center; gap:7px; }
+.demand-track { flex:1; height:3px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden; }
+.demand-fill { height:100%; border-radius:2px; }
+.demand-high .demand-fill { background:var(--red); box-shadow:0 0 5px var(--red); }
+.demand-med .demand-fill { background:var(--amber); }
+.demand-low .demand-fill { background:var(--green); }
+
+/* ── STATUS BADGES ── */
+.status-badge { display:inline-flex; align-items:center; gap:4px; font-family:'Share Tech Mono',monospace; font-size:9px; padding:2px 7px; border-radius:2px; }
+.status-high { color:var(--red); background:rgba(255,51,85,0.1); border:1px solid rgba(255,51,85,0.3); }
+.status-med { color:var(--amber); background:rgba(255,170,0,0.1); border:1px solid rgba(255,170,0,0.3); }
+.status-low { color:var(--green); background:rgba(0,255,136,0.1); border:1px solid rgba(0,255,136,0.3); }
+.status-online { color:var(--green); background:rgba(0,255,136,0.1); border:1px solid rgba(0,255,136,0.3); }
+
+/* ── ALERTS ── */
+.alert-item { display:flex; align-items:flex-start; gap:10px; padding:10px; border-left:2px solid; margin-bottom:7px; background:var(--bg-card2); }
+.alert-critical { border-color:var(--red); }
+.alert-warning { border-color:var(--amber); }
+.alert-info { border-color:var(--cyan); }
+.alert-icon { font-size:15px; flex-shrink:0; }
+.alert-title { font-family:'Rajdhani',sans-serif; font-size:13px; font-weight:600; color:var(--text-primary); margin-bottom:2px; }
+.alert-desc { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-secondary); }
+.alert-time { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-dim); margin-left:auto; flex-shrink:0; }
+
+/* ── CHART ── */
+.chart-wrap { position:relative; height:200px; }
+.chart-wrap-tall { position:relative; height:250px; }
+
+/* ── CSV UPLOAD ── */
+.upload-zone {
+  border:2px dashed var(--border-bright); padding:30px; text-align:center;
+  background:var(--bg-card2); cursor:pointer; transition:all 0.3s; margin-bottom:16px;
+}
+.upload-zone:hover, .upload-zone.dragover { border-color:var(--cyan); background:var(--cyan-glow); }
+.upload-zone h3 { font-family:'Orbitron',monospace; font-size:13px; color:var(--cyan); margin-bottom:8px; }
+.upload-zone p { font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--text-secondary); }
+.upload-zone input { display:none; }
+.upload-status { font-family:'Share Tech Mono',monospace; font-size:11px; margin-top:10px; }
+.upload-success { color:var(--green); }
+.upload-error { color:var(--red); }
+.data-preview { background:var(--bg-card2); border:1px solid var(--border); padding:12px; margin-top:12px; }
+.data-preview h4 { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--cyan); letter-spacing:2px; margin-bottom:8px; }
+.col-pills { display:flex; flex-wrap:wrap; gap:6px; }
+.col-pill { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-secondary); border:1px solid var(--border); padding:3px 8px; }
+
+/* ── SETTINGS ── */
+.settings-row { display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-bottom:1px solid var(--border); }
+.settings-row:last-child { border-bottom:none; }
+.settings-title { font-family:'Rajdhani',sans-serif; font-size:14px; font-weight:600; color:var(--text-primary); }
+.settings-desc { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-secondary); margin-top:2px; }
+.toggle { position:relative; width:38px; height:20px; }
+.toggle input { opacity:0; width:0; height:0; }
+.toggle-slider { position:absolute; inset:0; background:rgba(255,255,255,0.1); border-radius:10px; cursor:pointer; transition:0.3s; border:1px solid var(--border); }
+.toggle-slider::before { content:''; position:absolute; width:14px; height:14px; left:2px; top:2px; background:var(--text-dim); border-radius:50%; transition:0.3s; }
+.toggle input:checked + .toggle-slider { background:var(--cyan-glow); border-color:var(--cyan); }
+.toggle input:checked + .toggle-slider::before { transform:translateX(18px); background:var(--cyan); }
+.schedule-input { background:var(--bg-card2); border:1px solid var(--border); color:var(--text-primary); font-family:'Share Tech Mono',monospace; font-size:10px; padding:5px 8px; outline:none; transition:border 0.2s; }
+.schedule-input:focus { border-color:var(--cyan); }
+
+/* ── INSIGHT CARD ── */
+.insight-card { background:var(--bg-card2); border:1px solid var(--border); padding:12px; display:flex; gap:10px; align-items:center; margin-bottom:7px; }
+.insight-icon { font-size:22px; }
+.insight-title { font-family:'Rajdhani',sans-serif; font-size:13px; font-weight:600; color:var(--text-primary); }
+.insight-detail { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-secondary); margin-top:2px; }
+.insight-val { font-family:'Orbitron',monospace; font-size:16px; margin-left:auto; color:var(--amber); white-space:nowrap; }
+
+/* ── TEAM ── */
+.team-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+.team-card { background:var(--bg-card2); border:1px solid var(--border); padding:16px; text-align:center; }
+.team-avatar { width:44px; height:44px; background:var(--bg-card); border:1px solid var(--cyan-dim); border-radius:50%; margin:0 auto 8px; display:flex; align-items:center; justify-content:center; font-size:16px; }
+.team-name { font-family:'Rajdhani',sans-serif; font-size:14px; font-weight:600; color:var(--text-primary); }
+.team-role { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-secondary); margin-top:2px; }
+
+/* ── SDG ── */
+.sdg-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.sdg-card { background:var(--bg-card2); border:1px solid var(--border); padding:14px; text-align:center; }
+.sdg-num { font-family:'Orbitron',monospace; font-size:20px; color:var(--cyan); }
+.sdg-name { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-secondary); margin-top:4px; line-height:1.4; }
+
+/* ── NOTIF DOT ── */
+.notif-dot { width:5px; height:5px; background:var(--red); border-radius:50%; display:inline-block; margin-left:4px; animation:livePulse 1s infinite; vertical-align:middle; }
+
+/* ── COMPARE ── */
+.compare-side { text-align:center; padding:16px; background:var(--bg-card2); border:1px solid var(--border); }
+.compare-label { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--text-dim); letter-spacing:1px; margin-bottom:10px; }
+.compare-value { font-family:'Orbitron',monospace; font-size:30px; margin-bottom:4px; }
+.compare-sub { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--text-secondary); }
+.compare-before .compare-value { color:var(--red); }
+.compare-after .compare-value { color:var(--green); }
+.compare-arrow { display:flex; align-items:center; justify-content:center; font-size:24px; color:var(--cyan); }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-grid"></div>
+  <div class="login-theme"><div class="theme-toggle" onclick="toggleTheme()"><span class="theme-toggle-icon">🌙</span><span id="themeLabel">DARK</span></div></div>
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="login-logo-icon">🚇</div>
+      <h1>SmartTransit AI</h1>
+      <p>CORUSCANT TRANSIT COMMAND</p>
+    </div>
+    <p class="login-subtitle">AUTHORIZED PERSONNEL ONLY — CLEARANCE REQUIRED</p>
+    <div class="form-group">
+      <label>OPERATOR ID / EMAIL</label>
+      <input type="text" placeholder="operator@transitauth.gov" value="admin@coruscant.gov"/>
+    </div>
+    <div class="form-group">
+      <label>ACCESS CODE</label>
+      <input type="password" placeholder="••••••••" value="••••••••"/>
+    </div>
+    <button class="login-btn" onclick="doLogin()">▶ INITIATE SYSTEM ACCESS</button>
+    <div class="demo-link"><a onclick="doLogin()">[ VIEW DEMO DASHBOARD ]</a></div>
+    <p class="login-status" id="loginStatus" style="display:none">⣿ AUTHENTICATING OPERATOR CREDENTIALS...</p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appShell">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-brand-icon">🚇</div>
+      <div class="topbar-brand-text">
+        <h2>SmartTransit AI</h2>
+        <p>CORUSCANT TRANSIT COMMAND</p>
+      </div>
+    </div>
+    <div class="topbar-nav">
+      <button class="nav-btn active" onclick="showPage('dashboard',this)">⬡ DASHBOARD</button>
+      <button class="nav-btn" onclick="showPage('demand',this)">📈 DEMAND</button>
+      <button class="nav-btn" onclick="showPage('fleet',this)">🚌 FLEET</button>
+      <button class="nav-btn" onclick="showPage('monitor',this)">📡 MONITOR</button>
+      <button class="nav-btn" onclick="showPage('schedule',this)">📋 SCHEDULE</button>
+      <button class="nav-btn" onclick="showPage('analytics',this)">📊 ANALYTICS</button>
+      <button class="nav-btn" onclick="showPage('alerts',this)">🔔 ALERTS<span class="notif-dot"></span></button>
+      <button class="nav-btn" onclick="showPage('data',this)">📂 DATA</button>
+      <button class="nav-btn" onclick="showPage('settings',this)">⚙ SETTINGS</button>
+      <button class="nav-btn" onclick="showPage('about',this)">ℹ ABOUT</button>
+    </div>
+    <div class="topbar-right">
+      <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+      <div class="topbar-time" id="clock">--:--:--</div>
+      <div class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode">
+        <span class="theme-toggle-icon" id="themeIconApp">🌙</span>
+        <span id="themeLabelApp">DARK</span>
+      </div>
+      <button class="logout-btn" onclick="doLogout()">⏏ EXIT</button>
+    </div>
+  </div>
+
+  <div class="main-layout">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-label">NAVIGATION</div>
+        <div class="sidebar-item active" onclick="showPage('dashboard',null,this)"><span class="sidebar-icon">⬡</span>Dashboard</div>
+        <div class="sidebar-item" onclick="showPage('demand',null,this)"><span class="sidebar-icon">📈</span>Demand Prediction</div>
+        <div class="sidebar-item" onclick="showPage('fleet',null,this)"><span class="sidebar-icon">🚌</span>Fleet Orchestration</div>
+        <div class="sidebar-item" onclick="showPage('monitor',null,this)"><span class="sidebar-icon">📡</span>Live Monitoring</div>
+        <div class="sidebar-item" onclick="showPage('schedule',null,this)"><span class="sidebar-icon">📋</span>Schedule Generator</div>
+      </div>
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">INTELLIGENCE</div>
+        <div class="sidebar-item" onclick="showPage('analytics',null,this)"><span class="sidebar-icon">📊</span>Analytics & Reports</div>
+        <div class="sidebar-item" onclick="showPage('alerts',null,this)"><span class="sidebar-icon">🔔</span>Alerts<span class="sidebar-badge">4</span></div>
+        <div class="sidebar-item" onclick="showPage('data',null,this)"><span class="sidebar-icon">📂</span>Data Import</div>
+      </div>
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">SYSTEM</div>
+        <div class="sidebar-item" onclick="showPage('settings',null,this)"><span class="sidebar-icon">⚙</span>Settings</div>
+        <div class="sidebar-item" onclick="showPage('about',null,this)"><span class="sidebar-icon">ℹ</span>Help / About</div>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- ══ DASHBOARD ══ -->
+      <div class="page active" id="page-dashboard">
+        <div class="page-header">
+          <div class="page-title"><h2>SMART CONTROL DASHBOARD</h2><p>Pune Metro — Real-time intelligence · LSTM model active</p></div>
+          <div class="page-actions">
+            <button class="btn btn-primary">↻ REFRESH</button>
+            <button class="btn btn-amber">⬇ EXPORT</button>
+          </div>
+        </div>
+        <div class="grid-4">
+          <div class="metric-card"><div class="metric-label">TOTAL PASSENGERS (2024)</div><div class="metric-value">186<span class="metric-unit">M</span></div><div class="metric-change change-up">▲ Full year dataset</div><div class="metric-icon">👥</div></div>
+          <div class="metric-card"><div class="metric-label">PEAK HOUR DEMAND</div><div class="metric-value">3,200<span class="metric-unit">/hr</span></div><div class="metric-change change-up">▲ 08:00–09:00 AM</div><div class="metric-icon">⚡</div></div>
+          <div class="metric-card"><div class="metric-label">AVG WAIT TIME</div><div class="metric-value">5.3<span class="metric-unit">min</span></div><div class="metric-change change-up">▲ All lines avg</div><div class="metric-icon">⏱</div></div>
+          <div class="metric-card"><div class="metric-label">RAIN DEMAND SURGE</div><div class="metric-value">+22<span class="metric-unit">%</span></div><div class="metric-change" style="color:var(--amber)">☁ 1274 vs 1045 avg</div><div class="metric-icon">🌧</div></div>
+        </div>
+        <div class="grid-2-1">
+          <div class="panel">
+            <div class="panel-header"><h3>DEMAND HEATMAP — PUNE METRO</h3><span class="panel-tag tag-cyan">LIVE</span></div>
+            <div class="panel-body" style="padding:0">
+              <div class="city-map">
+                <div class="map-grid"></div>
+                <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+                  <!-- Aqua line -->
+                  <polyline points="10%,50% 22%,48% 35%,45% 48%,50% 60%,52% 72%,50% 85%,48%" fill="none" stroke="rgba(0,212,255,0.35)" stroke-width="2.5" stroke-dasharray="6,3"/>
+                  <!-- Purple line -->
+                  <polyline points="50%,15% 50%,28% 50%,45% 50%,60% 50%,75% 50%,88%" fill="none" stroke="rgba(168,85,247,0.35)" stroke-width="2.5" stroke-dasharray="6,3"/>
+                </svg>
+                <!-- Heatmap zones based on real top stations -->
+                <div class="heat-zone heat-high" style="width:130px;height:130px;left:48%;top:50%"></div><!-- Swargate -->
+                <div class="heat-zone heat-high" style="width:110px;height:110px;left:85%;top:48%"></div><!-- Ramwadi -->
+                <div class="heat-zone heat-high" style="width:110px;height:110px;left:10%;top:50%"></div><!-- Vanaz -->
+                <div class="heat-zone heat-med" style="width:90px;height:90px;left:22%;top:48%"></div><!-- PCMC -->
+                <div class="heat-zone heat-med" style="width:90px;height:90px;left:72%;top:50%"></div><!-- District Court -->
+                <div class="heat-zone heat-low" style="width:70px;height:70px;left:50%;top:28%"></div>
+                <div class="heat-zone heat-low" style="width:70px;height:70px;left:50%;top:75%"></div>
+                <!-- Stations -->
+                <div class="map-station" style="left:10%;top:50%"><div class="station-dot" style="background:var(--cyan)"></div><div class="station-label">Vanaz</div></div>
+                <div class="map-station" style="left:22%;top:48%"><div class="station-dot" style="background:var(--amber)"></div><div class="station-label">PCMC</div></div>
+                <div class="map-station" style="left:35%;top:45%"><div class="station-dot" style="background:var(--cyan)"></div><div class="station-label">Phugewadi</div></div>
+                <div class="map-station" style="left:48%;top:50%"><div class="station-dot" style="background:var(--red)"></div><div class="station-label">Swargate ●</div></div>
+                <div class="map-station" style="left:60%;top:52%"><div class="station-dot" style="background:var(--amber)"></div><div class="station-label">Nal Stop</div></div>
+                <div class="map-station" style="left:72%;top:50%"><div class="station-dot" style="background:var(--cyan)"></div><div class="station-label">Dist. Court</div></div>
+                <div class="map-station" style="left:85%;top:48%"><div class="station-dot" style="background:var(--red)"></div><div class="station-label">Ramwadi ●</div></div>
+                <div class="map-station" style="left:50%;top:28%"><div class="station-dot" style="background:var(--purple)"></div><div class="station-label">Shivaji Nagar</div></div>
+                <div class="map-station" style="left:50%;top:75%"><div class="station-dot" style="background:var(--purple)"></div><div class="station-label">Deccan Gymkhana</div></div>
+                <!-- Vehicles -->
+                <div class="vehicle-marker" style="left:28%;top:47%;animation-delay:0s">🚇</div>
+                <div class="vehicle-marker" style="left:54%;top:51%;animation-delay:0.8s">🚇</div>
+                <div class="vehicle-marker" style="left:67%;top:50%;animation-delay:1.5s">🚇</div>
+                <div class="vehicle-marker" style="left:50%;top:42%;animation-delay:0.4s">🚇</div>
+                <div class="heatmap-legend">
+                  <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>High</div>
+                  <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div>Medium</div>
+                  <div class="legend-item"><div class="legend-dot" style="background:var(--cyan)"></div>Low</div>
+                </div>
+                <div class="map-overlay">
+                  <p>Lines: <span>Aqua · Purple</span></p>
+                  <p>Stations: <span>29</span></p>
+                  <p>Updated: <span id="mapTime">--:--</span></p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="panel" style="margin-bottom:14px">
+              <div class="panel-header"><h3>TOP STATIONS</h3><span class="panel-tag tag-red">DEMAND</span></div>
+              <div class="panel-body" style="padding:6px 0">
+                <table class="data-table">
+                  <thead><tr><th>STATION</th><th>TOTAL PASS</th></tr></thead>
+                  <tbody>
+                    <tr><td class="td-route">Swargate</td><td>9.8M</td></tr>
+                    <tr><td class="td-route">Ramwadi</td><td>9.2M</td></tr>
+                    <tr><td class="td-route">Nal Stop</td><td>9.19M</td></tr>
+                    <tr><td class="td-route">PCMC</td><td>9.19M</td></tr>
+                    <tr><td class="td-route">Vanaz</td><td>9.19M</td></tr>
+                    <tr><td class="td-route">Pune Rly Stn</td><td>9.19M</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-header"><h3>LINE STATUS</h3><span class="panel-tag tag-green">LIVE</span></div>
+              <div class="panel-body" style="padding:6px 0">
+                <table class="data-table">
+                  <thead><tr><th>LINE</th><th>AVG WAIT</th><th>STATUS</th></tr></thead>
+                  <tbody>
+                    <tr><td class="td-route" style="color:#00d4ff">Aqua</td><td>5.3 min</td><td><span class="status-badge status-online">● LIVE</span></td></tr>
+                    <tr><td class="td-route" style="color:#a855f7">Purple</td><td>5.3 min</td><td><span class="status-badge status-online">● LIVE</span></td></tr>
+                    <tr><td class="td-route" style="color:var(--amber)">Interchange</td><td>5.5 min</td><td><span class="status-badge status-med">● BUSY</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>TODAY'S HOURLY DEMAND — PUNE METRO (ANNUAL AVG)</h3><span class="panel-tag tag-cyan">LSTM MODEL</span></div>
+          <div class="panel-body"><div class="chart-wrap"><canvas id="dashTrendChart"></canvas></div></div>
+        </div>
+      </div>
+
+      <!-- ══ DEMAND ══ -->
+      <div class="page" id="page-demand">
+        <div class="page-header">
+          <div class="page-title"><h2>DEMAND PREDICTION ENGINE</h2><p>LSTM neural network — Pune Metro 2024 dataset</p></div>
+          <div class="page-actions">
+            <select class="schedule-input"><option>All Stations</option><option>Swargate</option><option>Ramwadi</option><option>Nal Stop</option><option>PCMC</option><option>Vanaz</option></select>
+            <button class="btn btn-primary">▶ RUN PREDICTION</button>
+          </div>
+        </div>
+        <div class="grid-4">
+          <div class="metric-card"><div class="metric-label">MORNING PEAK</div><div class="metric-value">1,554<span class="metric-unit">/hr</span></div><div class="metric-change change-up">▲ 08:00–10:00</div></div>
+          <div class="metric-card"><div class="metric-label">EVENING PEAK</div><div class="metric-value">1,554<span class="metric-unit">/hr</span></div><div class="metric-change change-up">▲ 16:00–20:00</div></div>
+          <div class="metric-card"><div class="metric-label">OFF-PEAK AVG</div><div class="metric-value">620<span class="metric-unit">/hr</span></div><div class="metric-change" style="color:var(--amber)">Midday trough</div></div>
+          <div class="metric-card"><div class="metric-label">RAIN SURGE</div><div class="metric-value">+22<span class="metric-unit">%</span></div><div class="metric-change change-down">1274 vs 1045 avg</div></div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-header"><h3>HOURLY DEMAND PATTERN</h3><span class="panel-tag tag-cyan">ANNUAL AVG</span></div>
+            <div class="panel-body"><div class="chart-wrap-tall"><canvas id="hourlyDemandChart"></canvas></div></div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h3>TOP 8 STATIONS BY DEMAND</h3><span class="panel-tag tag-amber">2024 TOTAL</span></div>
+            <div class="panel-body"><div class="chart-wrap-tall"><canvas id="routeDemandChart"></canvas></div></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>FESTIVAL DEMAND IMPACT</h3><span class="panel-tag tag-red">EVENT ANALYSIS</span></div>
+          <div class="panel-body"><div class="chart-wrap"><canvas id="festivalChart"></canvas></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>PEAK HOUR ALERTS — FROM DATASET</h3></div>
+          <div class="panel-body">
+            <div class="alert-item alert-critical"><div class="alert-icon">⚡</div><div class="alert-content"><div class="alert-title">Morning Peak: 08:00–10:00</div><div class="alert-desc">Avg 1,554 pass/hr — 2.5× baseline demand. Aqua & Purple lines at capacity.</div></div><div class="alert-time">DAILY</div></div>
+            <div class="alert-item alert-critical"><div class="alert-icon">🌙</div><div class="alert-content"><div class="alert-title">Evening Peak: 16:00–20:00</div><div class="alert-desc">Sustained 1,551–1,554 pass/hr across all 5 hours — longest peak window.</div></div><div class="alert-time">DAILY</div></div>
+            <div class="alert-item alert-warning"><div class="alert-icon">🎭</div><div class="alert-content"><div class="alert-title">Ganesh Chaturthi Start — 2,345 avg pass/hr</div><div class="alert-desc">Highest festival demand detected. Pre-deploy additional metro units.</div></div><div class="alert-time">SEASONAL</div></div>
+            <div class="alert-item alert-info"><div class="alert-icon">🌧</div><div class="alert-content"><div class="alert-title">Rain Events → +22% Demand Increase</div><div class="alert-desc">Rainy hours average 1,274 vs 1,045 dry weather. Trigger surge protocol.</div></div><div class="alert-time">WEATHER</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ FLEET ══ -->
+      <div class="page" id="page-fleet">
+        <div class="page-header">
+          <div class="page-title"><h2>FLEET ORCHESTRATION</h2><p>Dynamic allocation — Pune Metro lines</p></div>
+          <div class="page-actions">
+            <button class="btn btn-green">⚡ AUTO-OPTIMIZE</button>
+            <button class="btn btn-primary">↻ REBALANCE ALL</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>OPTIMIZATION IMPACT</h3><span class="panel-tag tag-green">ACTIVE</span></div>
+          <div class="panel-body">
+            <div style="display:grid;grid-template-columns:1fr auto 1fr 24px 1fr auto 1fr;gap:12px;align-items:center">
+              <div class="compare-side compare-before"><div class="compare-label">WAIT — BEFORE</div><div class="compare-value">8.1<span style="font-size:14px;color:var(--text-secondary)"> min</span></div></div>
+              <div class="compare-arrow">→</div>
+              <div class="compare-side compare-after"><div class="compare-label">WAIT — AFTER</div><div class="compare-value">5.3<span style="font-size:14px;color:var(--text-secondary)"> min</span></div><div class="compare-sub">▼ 35% improvement</div></div>
+              <div></div>
+              <div class="compare-side compare-before"><div class="compare-label">IDLE TRAINS — BEFORE</div><div class="compare-value">6</div></div>
+              <div class="compare-arrow">→</div>
+              <div class="compare-side compare-after"><div class="compare-label">IDLE TRAINS — AFTER</div><div class="compare-value">2</div><div class="compare-sub">▼ 67% reduction</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-header"><h3>LINE ALLOCATION TABLE</h3></div>
+            <div class="panel-body" style="padding:0">
+              <table class="data-table">
+                <thead><tr><th>LINE</th><th>DEMAND</th><th>TRAINS</th><th>AVG WAIT</th><th>STATUS</th></tr></thead>
+                <tbody>
+                  <tr><td class="td-route" style="color:#00d4ff">Aqua</td><td><div class="demand-bar demand-high"><div class="demand-track"><div class="demand-fill" style="width:85%"></div></div></div></td><td style="color:var(--text-primary);font-weight:600">8</td><td>5.3 min</td><td><span class="status-badge status-high">HIGH</span></td></tr>
+                  <tr><td class="td-route" style="color:#a855f7">Purple</td><td><div class="demand-bar demand-high"><div class="demand-track"><div class="demand-fill" style="width:82%"></div></div></div></td><td style="color:var(--text-primary);font-weight:600">8</td><td>5.3 min</td><td><span class="status-badge status-high">HIGH</span></td></tr>
+                  <tr><td class="td-route" style="color:var(--amber)">Interchange</td><td><div class="demand-bar demand-med"><div class="demand-track"><div class="demand-fill" style="width:60%"></div></div></div></td><td style="color:var(--text-primary);font-weight:600">4</td><td>5.5 min</td><td><span class="status-badge status-med">MED</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h3>LINE UTILIZATION</h3><span class="panel-tag tag-cyan">LIVE</span></div>
+            <div class="panel-body"><div class="chart-wrap-tall"><canvas id="fleetUtilChart"></canvas></div></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>HOURLY VEHICLE DEMAND vs WAIT TIME</h3></div>
+          <div class="panel-body"><div class="chart-wrap"><canvas id="vehicleStatusChart"></canvas></div></div>
+        </div>
+      </div>
+
+      <!-- ══ MONITOR ══ -->
+      <div class="page" id="page-monitor">
+        <div class="page-header">
+          <div class="page-title"><h2>REAL-TIME MONITORING</h2><p>Live tracking — Pune Metro 29 stations</p></div>
+          <div class="page-actions"><button class="btn btn-primary">📍 TRACK ALL</button></div>
+        </div>
+        <div class="grid-4">
+          <div class="metric-card"><div class="metric-label">TRAINS EN ROUTE</div><div class="metric-value">20<span class="metric-unit">units</span></div></div>
+          <div class="metric-card"><div class="metric-label">BUSY STATIONS</div><div class="metric-value" style="color:var(--amber)">8<span class="metric-unit">stations</span></div></div>
+          <div class="metric-card"><div class="metric-label">RAIN IMPACT</div><div class="metric-value" style="color:var(--red);font-size:16px">🌧 +22%</div><div class="metric-change change-down">Surge active</div></div>
+          <div class="metric-card"><div class="metric-label">FESTIVALS TODAY</div><div class="metric-value">—<span class="metric-unit"></span></div><div class="metric-change" style="color:var(--green)">No event</div></div>
+        </div>
+        <div class="grid-2-1">
+          <div class="panel">
+            <div class="panel-header"><h3>LIVE NETWORK MAP — PUNE METRO</h3><span class="panel-tag tag-green">LIVE</span></div>
+            <div class="panel-body" style="padding:0">
+              <div class="city-map">
+                <div class="map-grid"></div>
+                <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+                  <polyline points="10%,50% 22%,48% 35%,45% 48%,50% 60%,52% 72%,50% 85%,48%" fill="none" stroke="rgba(0,212,255,0.4)" stroke-width="3"/>
+                  <polyline points="50%,15% 50%,28% 50%,45% 50%,60% 50%,75% 50%,88%" fill="none" stroke="rgba(168,85,247,0.4)" stroke-width="3"/>
+                </svg>
+                <div class="map-station" style="left:10%;top:50%"><div class="station-dot" style="background:var(--cyan)"></div><div class="station-label">Vanaz</div></div>
+                <div class="map-station" style="left:35%;top:45%"><div class="station-dot" style="background:var(--cyan)"></div><div class="station-label">Phugewadi</div></div>
+                <div class="map-station" style="left:48%;top:50%"><div class="station-dot" style="background:var(--red)"></div><div class="station-label">Swargate</div></div>
+                <div class="map-station" style="left:72%;top:50%"><div class="station-dot" style="background:var(--cyan)"></div><div class="station-label">Dist. Court</div></div>
+                <div class="map-station" style="left:85%;top:48%"><div class="station-dot" style="background:var(--red)"></div><div class="station-label">Ramwadi</div></div>
+                <div class="map-station" style="left:50%;top:28%"><div class="station-dot" style="background:var(--purple)"></div><div class="station-label">Shivaji Nagar</div></div>
+                <div class="map-station" style="left:50%;top:75%"><div class="station-dot" style="background:var(--purple)"></div><div class="station-label">Deccan Gymkhana</div></div>
+                <div class="vehicle-marker" style="left:28%;top:47%;animation-delay:0s">🚇</div>
+                <div class="vehicle-marker" style="left:54%;top:51%;animation-delay:0.8s">🚇</div>
+                <div class="vehicle-marker" style="left:67%;top:50%;animation-delay:1.5s">🚇</div>
+                <div class="vehicle-marker" style="left:50%;top:40%;animation-delay:0.4s">🚇</div>
+                <div class="heatmap-legend">
+                  <div class="legend-item" style="background:transparent;border:none;color:var(--cyan)">━ Aqua Line</div>
+                  <div class="legend-item" style="background:transparent;border:none;color:var(--purple)">━ Purple Line</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="panel" style="margin-bottom:14px">
+              <div class="panel-header"><h3>CONGESTION ALERTS</h3></div>
+              <div class="panel-body">
+                <div class="alert-item alert-critical"><div class="alert-icon">🚦</div><div class="alert-content"><div class="alert-title">Swargate — Overcrowded</div><div class="alert-desc">9.8M annual — peak now active</div></div></div>
+                <div class="alert-item alert-warning"><div class="alert-icon">🌧</div><div class="alert-content"><div class="alert-title">Rain → Demand Surge</div><div class="alert-desc">+22% above baseline</div></div></div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-header"><h3>NOTIFICATIONS</h3></div>
+              <div class="panel-body">
+                <div class="alert-item alert-critical"><div class="alert-icon">⚠</div><div class="alert-content"><div class="alert-title">Interchange Congestion</div><div class="alert-desc">5.5 min wait — add unit</div></div></div>
+                <div class="alert-item alert-info"><div class="alert-icon">🎭</div><div class="alert-content"><div class="alert-title">Ganeshotsav Season</div><div class="alert-desc">Pre-position extra trains</div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ SCHEDULE ══ -->
+      <div class="page" id="page-schedule">
+        <div class="page-header">
+          <div class="page-title"><h2>SCHEDULE GENERATOR</h2><p>AI-generated optimal departure schedules — Pune Metro</p></div>
+          <div class="page-actions">
+            <button class="btn btn-green" onclick="downloadScheduleCSV()">⬇ DOWNLOAD CSV</button>
+            <button class="btn btn-amber">📄 EXPORT REPORT</button>
+          </div>
+        </div>
+        <div class="grid-4">
+          <div class="metric-card"><div class="metric-label">DAILY TRIPS</div><div class="metric-value">144<span class="metric-unit">trips</span></div></div>
+          <div class="metric-card"><div class="metric-label">ON-TIME RATE</div><div class="metric-value">96<span class="metric-unit">%</span></div></div>
+          <div class="metric-card"><div class="metric-label">HEADWAY (PEAK)</div><div class="metric-value">6<span class="metric-unit">min</span></div></div>
+          <div class="metric-card"><div class="metric-label">HEADWAY (OFF-PEAK)</div><div class="metric-value">15<span class="metric-unit">min</span></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <h3>DEPARTURE SCHEDULE TABLE</h3>
+            <div style="display:flex;gap:8px">
+              <select class="schedule-input" id="schedLineFilter" onchange="filterSchedule()"><option value="">All Lines</option><option>Aqua</option><option>Purple</option><option>Interchange</option></select>
+              <select class="schedule-input" id="schedPeriodFilter" onchange="filterSchedule()"><option value="">All Periods</option><option>Morning Peak</option><option>Off-Peak</option><option>Evening Peak</option></select>
+            </div>
+          </div>
+          <div class="panel-body" style="padding:0">
+            <div class="table-scroll">
+              <table class="data-table" id="scheduleTableEl">
+                <thead><tr><th>LINE</th><th>STATION</th><th>DEPARTURE</th><th>TRAINS</th><th>PERIOD</th><th>STATUS</th></tr></thead>
+                <tbody id="scheduleTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ANALYTICS ══ -->
+      <div class="page" id="page-analytics">
+        <div class="page-header">
+          <div class="page-title"><h2>ANALYTICS & REPORTS</h2><p>Pune Metro 2024 — 180K+ data points</p></div>
+          <div class="page-actions"><button class="btn btn-amber">📄 GENERATE REPORT</button></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:14px">
+          <div>
+            <div class="insight-card"><div class="insight-icon">⚡</div><div class="insight-text"><div class="insight-title">Peak Hour</div><div class="insight-detail">Highest avg passengers/hr from dataset</div></div><div class="insight-val">08–10 AM</div></div>
+            <div class="insight-card"><div class="insight-icon">🏆</div><div class="insight-text"><div class="insight-title">Busiest Station</div><div class="insight-detail">Highest annual footfall</div></div><div class="insight-val">Swargate</div></div>
+            <div class="insight-card"><div class="insight-icon">🎭</div><div class="insight-text"><div class="insight-title">Peak Festival</div><div class="insight-detail">Highest avg passengers/hr</div></div><div class="insight-val">Ganesh Chaturthi</div></div>
+            <div class="insight-card"><div class="insight-icon">🌧</div><div class="insight-text"><div class="insight-title">Rain Impact</div><div class="insight-detail">Avg pass/hr increase during rain</div></div><div class="insight-val">+22%</div></div>
+            <div class="insight-card"><div class="insight-icon">📅</div><div class="insight-text"><div class="insight-title">Busiest Month</div><div class="insight-detail">Highest monthly passenger total</div></div><div class="insight-val">Sep 2024</div></div>
+          </div>
+          <div class="panel" style="margin-bottom:0">
+            <div class="panel-header"><h3>MONTHLY RIDERSHIP 2024</h3></div>
+            <div class="panel-body"><div class="chart-wrap-tall"><canvas id="efficiencyChart"></canvas></div></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-header"><h3>WEEKDAY vs WEEKEND DEMAND</h3></div>
+            <div class="panel-body"><div class="chart-wrap-tall"><canvas id="dailyDemandChart"></canvas></div></div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h3>RAIN vs DRY — DEMAND COMPARISON</h3></div>
+            <div class="panel-body"><div class="chart-wrap-tall"><canvas id="routeEfficiencyChart"></canvas></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ALERTS ══ -->
+      <div class="page" id="page-alerts">
+        <div class="page-header">
+          <div class="page-title"><h2>ALERTS & NOTIFICATIONS</h2><p>System warnings, incidents & recommendations</p></div>
+          <div class="page-actions"><button class="btn btn-primary">✓ CLEAR ALL</button></div>
+        </div>
+        <div class="grid-4">
+          <div class="metric-card"><div class="metric-label">CRITICAL</div><div class="metric-value" style="color:var(--red)">2</div></div>
+          <div class="metric-card"><div class="metric-label">WARNINGS</div><div class="metric-value" style="color:var(--amber)">1</div></div>
+          <div class="metric-card"><div class="metric-label">INFO</div><div class="metric-value" style="color:var(--cyan)">1</div></div>
+          <div class="metric-card"><div class="metric-label">RESOLVED TODAY</div><div class="metric-value" style="color:var(--green)">7</div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>ACTIVE ALERTS — DATASET DRIVEN</h3></div>
+          <div class="panel-body">
+            <div class="alert-item alert-critical"><div class="alert-icon">🌧</div><div class="alert-content"><div class="alert-title">Rain Surge — Demand +22%</div><div class="alert-desc">Dataset shows 1,274 avg pass/hr during rain vs 1,045 dry. Deploy extra trains on Aqua & Purple lines.</div></div><div class="alert-time">LIVE</div></div>
+            <div class="alert-item alert-critical"><div class="alert-icon">⚡</div><div class="alert-content"><div class="alert-title">Morning Peak Active — 08:00–10:00</div><div class="alert-desc">1,554 avg pass/hr — 2.5× off-peak baseline. All trains deployed.</div></div><div class="alert-time">NOW</div></div>
+            <div class="alert-item alert-warning"><div class="alert-icon">🎭</div><div class="alert-content"><div class="alert-title">Ganesh Chaturthi Season Alert</div><div class="alert-desc">Historical data: 2,345 avg pass/hr. Pre-position max fleet by 3 PM.</div></div><div class="alert-time">SEASONAL</div></div>
+            <div class="alert-item alert-info"><div class="alert-icon">🏙</div><div class="alert-content"><div class="alert-title">Swargate — Highest Annual Demand</div><div class="alert-desc">9.8M passengers in 2024. Ensure continuous 6-min peak headway.</div></div><div class="alert-time">INSIGHT</div></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>FESTIVAL ALERT CALENDAR</h3></div>
+          <div class="panel-body" style="padding:0">
+            <table class="data-table">
+              <thead><tr><th>FESTIVAL</th><th>AVG PASS/HR</th><th>VS NORMAL</th><th>RECOMMENDATION</th></tr></thead>
+              <tbody>
+                <tr><td>Ganesh Chaturthi Start</td><td style="color:var(--red);font-weight:600">2,345</td><td><span class="status-badge status-high">+114%</span></td><td>Max fleet deploy</td></tr>
+                <tr><td>Ganesh Chaturthi End</td><td style="color:var(--red);font-weight:600">2,160</td><td><span class="status-badge status-high">+97%</span></td><td>Max fleet deploy</td></tr>
+                <tr><td>Independence Day</td><td style="color:var(--amber);font-weight:600">1,767</td><td><span class="status-badge status-med">+62%</span></td><td>+4 extra trains</td></tr>
+                <tr><td>Holi</td><td style="color:var(--amber);font-weight:600">1,527</td><td><span class="status-badge status-med">+40%</span></td><td>+2 extra trains</td></tr>
+                <tr><td>Diwali</td><td style="color:var(--amber);font-weight:600">1,547</td><td><span class="status-badge status-med">+41%</span></td><td>+2 extra trains</td></tr>
+                <tr><td>Ganeshotsav</td><td>1,483</td><td><span class="status-badge status-low">+36%</span></td><td>+1 extra train</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ DATA IMPORT ══ -->
+      <div class="page" id="page-data">
+        <div class="page-header">
+          <div class="page-title"><h2>DATA IMPORT</h2><p>Connect your CSV dataset to update all dashboards</p></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>CSV UPLOAD</h3><span class="panel-tag tag-green" id="uploadStatusTag">READY</span></div>
+          <div class="panel-body">
+            <div class="upload-zone" id="uploadZone" onclick="document.getElementById('csvFileInput').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+              <h3>📂 DROP CSV FILE HERE OR CLICK TO BROWSE</h3>
+              <p>Supports: date, hour, station, line, passengers, temp_c, precipitation_mm, is_raining, traffic_index, festival, avg_wait_time_mins, is_weekend</p>
+              <input type="file" id="csvFileInput" accept=".csv" onchange="handleFileSelect(event)"/>
+              <p class="upload-status" id="uploadMsg"></p>
+            </div>
+            <div id="dataPreviewBox" style="display:none" class="data-preview">
+              <h4>DETECTED COLUMNS</h4>
+              <div class="col-pills" id="colPills"></div>
+              <div style="margin-top:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px" id="previewStats"></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>CURRENT DATASET — PUNE METRO 2024</h3><span class="panel-tag tag-cyan">LOADED</span></div>
+          <div class="panel-body">
+            <div class="grid-4" style="margin-bottom:0">
+              <div class="metric-card"><div class="metric-label">TOTAL RECORDS</div><div class="metric-value">180K</div></div>
+              <div class="metric-card"><div class="metric-label">DATE RANGE</div><div class="metric-value" style="font-size:14px">2024<span class="metric-unit">full yr</span></div></div>
+              <div class="metric-card"><div class="metric-label">STATIONS</div><div class="metric-value">29</div></div>
+              <div class="metric-card"><div class="metric-label">COLUMNS</div><div class="metric-value">12</div></div>
+            </div>
+            <div style="margin-top:14px">
+              <div class="col-pills">
+                <span class="col-pill">date</span><span class="col-pill">hour</span><span class="col-pill">station</span><span class="col-pill">line</span><span class="col-pill">passengers</span><span class="col-pill">temp_c</span><span class="col-pill">precipitation_mm</span><span class="col-pill">is_raining</span><span class="col-pill">traffic_index</span><span class="col-pill">festival</span><span class="col-pill">avg_wait_time_mins</span><span class="col-pill">is_weekend</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>DATA SAMPLE — FIRST 10 ROWS</h3></div>
+          <div class="panel-body" style="padding:0">
+            <div class="table-scroll">
+              <table class="data-table" id="dataSampleTable">
+                <thead><tr><th>DATE</th><th>HOUR</th><th>STATION</th><th>LINE</th><th>PASSENGERS</th><th>TEMP °C</th><th>RAIN</th><th>TRAFFIC IDX</th><th>FESTIVAL</th><th>WAIT MIN</th><th>WEEKEND</th></tr></thead>
+                <tbody>
+                  <tr><td>2024-01-01</td><td>6</td><td class="td-route">Vanaz</td><td>Aqua</td><td>605</td><td>18.3</td><td>No</td><td>4.2</td><td>None</td><td>4.6</td><td>No</td></tr>
+                  <tr><td>2024-01-01</td><td>7</td><td class="td-route">Vanaz</td><td>Aqua</td><td>622</td><td>19.1</td><td>No</td><td>4.0</td><td>None</td><td>3.0</td><td>No</td></tr>
+                  <tr><td>2024-01-01</td><td>8</td><td class="td-route">Vanaz</td><td>Aqua</td><td>2102</td><td>21.1</td><td>No</td><td>7.1</td><td>None</td><td>5.9</td><td>No</td></tr>
+                  <tr><td>2024-01-01</td><td>9</td><td class="td-route">Ramwadi</td><td>Aqua</td><td>2197</td><td>20.6</td><td>No</td><td>9.9</td><td>None</td><td>7.9</td><td>No</td></tr>
+                  <tr><td>2024-01-01</td><td>12</td><td class="td-route">Swargate</td><td>Purple</td><td>618</td><td>24.0</td><td>No</td><td>5.1</td><td>None</td><td>4.2</td><td>No</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ SETTINGS ══ -->
+      <div class="page" id="page-settings">
+        <div class="page-header"><div class="page-title"><h2>SYSTEM SETTINGS</h2><p>Integration, data sources & vehicle configuration</p></div></div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-header"><h3>EXTERNAL INTEGRATIONS</h3></div>
+            <div class="panel-body">
+              <div class="settings-row"><div><div class="settings-title">Weather API</div><div class="settings-desc">OpenWeatherMap — Pune live conditions</div></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+              <div class="settings-row"><div><div class="settings-title">Traffic Data Source</div><div class="settings-desc">Google Maps / HERE API</div></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+              <div class="settings-row"><div><div class="settings-title">Ticketing System</div><div class="settings-desc">Live passenger tap-in data</div></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+              <div class="settings-row"><div><div class="settings-title">Events Calendar API</div><div class="settings-desc">Pune festival & event data</div></div><label class="toggle"><input type="checkbox"><span class="toggle-slider"></span></label></div>
+              <div class="settings-row"><div><div class="settings-title">Dark / Light Mode</div><div class="settings-desc">Toggle interface theme</div></div><label class="toggle"><input type="checkbox" id="settingsThemeToggle" onchange="toggleTheme()"><span class="toggle-slider"></span></label></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h3>VEHICLE CONFIGURATION</h3></div>
+            <div class="panel-body">
+              <div class="settings-row"><div><div class="settings-title">Metro Train Capacity</div><div class="settings-desc">Passengers per metro set</div></div><input class="schedule-input" type="number" value="400" style="width:80px"></div>
+              <div class="settings-row"><div><div class="settings-title">Max Wait Threshold</div><div class="settings-desc">Minutes before alert triggers</div></div><input class="schedule-input" type="number" value="8" style="width:80px"></div>
+              <div class="settings-row"><div><div class="settings-title">Prediction Interval</div><div class="settings-desc">LSTM update frequency (min)</div></div><input class="schedule-input" type="number" value="15" style="width:80px"></div>
+              <div class="settings-row"><div><div class="settings-title">Rain Surge Threshold</div><div class="settings-desc">% increase to trigger extra trains</div></div><input class="schedule-input" type="number" value="20" style="width:80px"></div>
+              <div class="settings-row"><div><div class="settings-title">Auto-Deploy on Surge</div><div class="settings-desc">Auto-assign extra trains on demand spike</div></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ ABOUT ══ -->
+      <div class="page" id="page-about">
+        <div class="page-header"><div class="page-title"><h2>HELP & ABOUT</h2><p>Project info, AI model & team TwinSabers</p></div></div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-header"><h3>PROJECT OVERVIEW</h3></div>
+            <div class="panel-body">
+              <p style="font-family:'Rajdhani',sans-serif;font-size:14px;color:var(--text-secondary);line-height:1.7;margin-bottom:14px"><strong style="color:var(--text-primary)">SmartTransit AI</strong> is a real-time public transport orchestration system for <strong style="color:var(--cyan)">PS4: Coruscant Transit Command</strong>. Trained on Pune Metro 2024 data (180K+ records), it predicts passenger demand using LSTM, optimizes fleet allocation, and integrates weather/event factors.</p>
+              <div class="insight-card"><div class="insight-icon">🧠</div><div class="insight-text"><div class="insight-title">AI Model: LSTM</div><div class="insight-detail">Long Short-Term Memory — 80%+ demand accuracy target</div></div></div>
+              <div class="insight-card"><div class="insight-icon">📊</div><div class="insight-text"><div class="insight-title">Dataset: Pune Metro 2024</div><div class="insight-detail">180,438 records · 29 stations · 3 lines · 12 features</div></div></div>
+              <div class="insight-card"><div class="insight-icon">🌧</div><div class="insight-text"><div class="insight-title">External Factors</div><div class="insight-detail">Weather, festivals, traffic index integrated</div></div></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><h3>TEAM — TWINSABERS</h3></div>
+            <div class="panel-body">
+              <div class="team-grid">
+                <div class="team-card"><div class="team-avatar">👨‍💻</div><div class="team-name">Member 1</div><div class="team-role">ML / LSTM Engineer</div></div>
+                <div class="team-card"><div class="team-avatar">👩‍💻</div><div class="team-name">Member 2</div><div class="team-role">Backend Developer</div></div>
+                <div class="team-card"><div class="team-avatar">👨‍🎨</div><div class="team-name">Member 3</div><div class="team-role">Frontend / UI Design</div></div>
+                <div class="team-card"><div class="team-avatar">👩‍🔬</div><div class="team-name">Member 4</div><div class="team-role">Data & Analytics</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>SUSTAINABLE DEVELOPMENT GOALS</h3></div>
+          <div class="panel-body">
+            <div class="sdg-grid">
+              <div class="sdg-card" style="border-color:rgba(255,140,0,0.4)"><div class="sdg-num" style="color:#ff8c00">SDG 11</div><div class="sdg-name">Sustainable Cities & Communities</div><span class="panel-tag" style="color:#ff8c00;border-color:#ff8c00;background:rgba(255,140,0,0.1);margin-top:8px;display:inline-block">PRIMARY</span></div>
+              <div class="sdg-card"><div class="sdg-num" style="color:#ffc800">SDG 7</div><div class="sdg-name">Affordable and Clean Energy</div></div>
+              <div class="sdg-card"><div class="sdg-num" style="color:#ff6400">SDG 9</div><div class="sdg-name">Industry, Innovation & Infrastructure</div></div>
+              <div class="sdg-card" style="border-color:rgba(0,150,80,0.4)"><div class="sdg-num" style="color:#009650">SDG 13</div><div class="sdg-name">Climate Action</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3>SUCCESS METRICS</h3></div>
+          <div class="panel-body">
+            <div class="grid-4" style="margin-bottom:0">
+              <div class="metric-card"><div class="metric-label">DEMAND ACCURACY</div><div class="metric-value" style="color:var(--green)">80<span class="metric-unit">%+</span></div></div>
+              <div class="metric-card"><div class="metric-label">WAIT TIME REDUCTION</div><div class="metric-value" style="color:var(--green)">35<span class="metric-unit">%</span></div></div>
+              <div class="metric-card"><div class="metric-label">TRANSPORT MODES</div><div class="metric-value" style="color:var(--cyan)">3<span class="metric-unit">lines</span></div></div>
+              <div class="metric-card"><div class="metric-label">STATIONS COVERED</div><div class="metric-value" style="color:var(--amber)">29<span class="metric-unit">stations</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main-layout -->
+</div><!-- /appShell -->
+
+<script>
+// ── REAL DATA FROM PUNE METRO CSV ──
+const PUNE = {
+  hourlyAvg: {6:621,7:620,8:1554,9:1554,10:1548,11:1549,12:621,13:620,14:619,15:618,16:1554,17:1554,18:1551,19:1554,20:1553,21:620,22:620},
+  topStations: [['Swargate',9802005],['Ramwadi',9200539],['Nal Stop',9193532],['PCMC',9191563],['Vanaz',9189677],['Pune Rly Stn',9185622],['District Court',9181289],['Kasba Peth',6560125]],
+  lineWait: {Aqua:5.3,Purple:5.3,Interchange:5.5},
+  festivalAvg: {None:1093,Holi:1527,'Independence Day':1767,'Ganesh Chaturthi Start':2345,Ganeshotsav:1483,'Ganesh Chaturthi End':2160,Diwali:1547},
+  monthly: {'Jan':15780695,'Feb':14825614,'Mar':16256537,'Apr':15544818,'May':16213658,'Jun':17200178,'Jul':18312936,'Aug':18611401,'Sep':19649226,'Oct':16691193,'Nov':15862252,'Dec':15970778},
+  rainAvg: {'Dry':1045,'Rain':1274},
+  stations: ['Anand Nagar','Bhosari','Bopodi','Bund Garden','Chhatrapati Sambhaji Udyan','Dapodi','Deccan Gymkhana','District Court','Garware College','Ideal Colony','Kalyani Nagar','Kasarwadi','Kasba Peth','Khadki','Mandai','Mangalwar Peth','Nal Stop','PCMC','PMC','Phugewadi','Pune Railway Station','Ramwadi','Range Hill','Ruby Hall Clinic','Sant Tukaram Nagar','Shivaji Nagar','Swargate','Vanaz','Yerwada'],
+  lines: ['Aqua','Purple','Interchange']
+};
+
+// ── THEME ──
+let isDark = true;
+function toggleTheme() {
+  isDark = !isDark;
+  document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  ['themeLabel','themeLabelApp'].forEach(id => { const el=document.getElementById(id); if(el) el.textContent = isDark ? 'DARK' : 'LIGHT'; });
+  ['themeIconApp'].forEach(id => { const el=document.getElementById(id); if(el) el.textContent = isDark ? '🌙' : '☀️'; });
+  const st = document.getElementById('settingsThemeToggle');
+  if(st) st.checked = !isDark;
+  updateChartTheme();
+}
+
+// ── CLOCK ──
+function updateClock() {
+  const t = new Date().toTimeString().split(' ')[0];
+  document.getElementById('clock').textContent = t;
+  const m = document.getElementById('mapTime');
+  if(m) m.textContent = t.substr(0,5);
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ── LOGIN ──
+function doLogin() {
+  document.getElementById('loginStatus').style.display = 'block';
+  setTimeout(() => {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('appShell').classList.add('active');
+    buildSchedule();
+    initCharts();
+  }, 1000);
+}
+function doLogout() {
+  document.getElementById('appShell').classList.remove('active');
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('loginStatus').style.display = 'none';
+}
+
+// ── PAGE NAV ──
+function showPage(id, navBtn, sidebarItem) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(navBtn) { document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active')); navBtn.classList.add('active'); }
+  if(sidebarItem) { document.querySelectorAll('.sidebar-item').forEach(i=>i.classList.remove('active')); sidebarItem.classList.add('active'); }
+}
+
+// ── SCHEDULE ──
+const scheduleData = [];
+function buildSchedule() {
+  scheduleData.length = 0;
+  const lines = ['Aqua','Purple','Interchange'];
+  const stations = { Aqua: ['Vanaz','Garware College','Deccan Gymkhana','Nal Stop','Swargate','Kasba Peth','Mangalwar Peth','Mandai','Pune Railway Station','Ruby Hall Clinic','Bund Garden','Kalyani Nagar','Ramwadi','Wagholi'], Purple: ['PCMC','Sant Tukaram Nagar','Bhosari','Khadki','Range Hill','Dapodi','Kasarwadi','Phugewadi','Bopodi','District Court','Shivaji Nagar','Anand Nagar','Yerwada'], Interchange: ['Swargate','District Court'] };
+  const periods = [{label:'Morning Peak',start:6,end:10,headway:6,trains:8},{label:'Off-Peak',start:10,end:16,headway:15,trains:4},{label:'Evening Peak',start:16,end:22,headway:6,trains:8}];
+  periods.forEach(p => {
+    for(let h=p.start; h<p.end; h++) {
+      for(let m=0; m<60; m+=p.headway) {
+        lines.forEach(line => {
+          const stList = stations[line] || [];
+          const st = stList[Math.floor(Math.random()*stList.length)] || line;
+          scheduleData.push({ line, station: st, time: `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`, trains: p.trains, period: p.label, status: Math.random()>0.05?'ON TIME':'DELAYED' });
+        });
+      }
+    }
+  });
+  renderSchedule(scheduleData);
+}
+function renderSchedule(data) {
+  const tbody = document.getElementById('scheduleTableBody');
+  if(!tbody) return;
+  tbody.innerHTML = data.slice(0,50).map(r => `<tr>
+    <td class="td-route" style="color:${r.line==='Aqua'?'#00d4ff':r.line==='Purple'?'#a855f7':'var(--amber)'}">${r.line}</td>
+    <td>${r.station}</td><td>${r.time}</td><td>${r.trains}</td>
+    <td><span class="panel-tag ${r.period.includes('Peak')?'tag-red':'tag-cyan'}">${r.period}</span></td>
+    <td><span class="status-badge ${r.status==='ON TIME'?'status-online':'status-med'}">● ${r.status}</span></td>
+  </tr>`).join('');
+}
+function filterSchedule() {
+  const line = document.getElementById('schedLineFilter').value;
+  const period = document.getElementById('schedPeriodFilter').value;
+  let filtered = scheduleData;
+  if(line) filtered = filtered.filter(r=>r.line===line);
+  if(period) filtered = filtered.filter(r=>r.period===period);
+  renderSchedule(filtered);
+}
+function downloadScheduleCSV() {
+  const header = 'Line,Station,Departure,Trains,Period,Status\n';
+  const rows = scheduleData.map(r=>`${r.line},${r.station},${r.time},${r.trains},${r.period},${r.status}`).join('\n');
+  const blob = new Blob([header+rows],{type:'text/csv'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='pune_metro_schedule.csv'; a.click();
+}
+
+// ── CSV UPLOAD ──
+function handleDragOver(e) { e.preventDefault(); document.getElementById('uploadZone').classList.add('dragover'); }
+function handleDragLeave() { document.getElementById('uploadZone').classList.remove('dragover'); }
+function handleDrop(e) { e.preventDefault(); handleDragLeave(); const f=e.dataTransfer.files[0]; if(f) processCSV(f); }
+function handleFileSelect(e) { const f=e.target.files[0]; if(f) processCSV(f); }
+function processCSV(file) {
+  document.getElementById('uploadMsg').textContent = '⣿ PARSING DATA...';
+  document.getElementById('uploadMsg').className = 'upload-status';
+  document.getElementById('uploadStatusTag').textContent = 'PROCESSING';
+  Papa.parse(file, {
+    header:true, skipEmptyLines:true, worker:false,
+    complete: function(results) {
+      const rows = results.data;
+      const cols = results.meta.fields || [];
+      document.getElementById('uploadMsg').textContent = `✓ LOADED ${rows.length.toLocaleString()} ROWS · ${cols.length} COLUMNS`;
+      document.getElementById('uploadMsg').className = 'upload-status upload-success';
+      document.getElementById('uploadStatusTag').textContent = 'LOADED';
+      document.getElementById('dataPreviewBox').style.display = 'block';
+      document.getElementById('colPills').innerHTML = cols.map(c=>`<span class="col-pill">${c}</span>`).join('');
+      // show sample stats
+      const hasPass = cols.includes('passengers');
+      const hasWait = cols.includes('avg_wait_time_mins');
+      const stats = [];
+      if(hasPass) { const p=rows.map(r=>+r.passengers).filter(Boolean); stats.push(`<div class="metric-card"><div class="metric-label">TOTAL PASSENGERS</div><div class="metric-value" style="font-size:18px">${(p.reduce((a,b)=>a+b,0)/1e6).toFixed(1)}<span class="metric-unit">M</span></div></div>`); }
+      if(hasWait) { const w=rows.map(r=>+r.avg_wait_time_mins).filter(Boolean); stats.push(`<div class="metric-card"><div class="metric-label">AVG WAIT TIME</div><div class="metric-value" style="font-size:18px">${(w.reduce((a,b)=>a+b,0)/w.length).toFixed(1)}<span class="metric-unit">min</span></div></div>`); }
+      stats.push(`<div class="metric-card"><div class="metric-label">ROWS LOADED</div><div class="metric-value" style="font-size:18px">${rows.length.toLocaleString()}</div></div>`);
+      stats.push(`<div class="metric-card"><div class="metric-label">COLUMNS</div><div class="metric-value" style="font-size:18px">${cols.length}</div></div>`);
+      document.getElementById('previewStats').innerHTML = stats.join('');
+      updateChartsFromCSV(rows, cols);
+    },
+    error: function() {
+      document.getElementById('uploadMsg').textContent = '✗ ERROR PARSING FILE';
+      document.getElementById('uploadMsg').className = 'upload-status upload-error';
+    }
+  });
+}
+function updateChartsFromCSV(rows, cols) {
+  // Update hourly chart if possible
+  if(cols.includes('hour') && cols.includes('passengers')) {
+    const hourly = {};
+    rows.forEach(r => { const h=+r.hour; if(!hourly[h]) hourly[h]=[]; hourly[h].push(+r.passengers); });
+    const hours = Object.keys(hourly).sort((a,b)=>a-b);
+    const avgs = hours.map(h=>Math.round(hourly[h].reduce((a,b)=>a+b,0)/hourly[h].length));
+    const chart = Chart.getChart('hourlyDemandChart');
+    if(chart) { chart.data.labels=hours.map(h=>h+':00'); chart.data.datasets[0].data=avgs; chart.update(); }
+    const dashChart = Chart.getChart('dashTrendChart');
+    if(dashChart) { dashChart.data.labels=hours.map(h=>h+':00'); dashChart.data.datasets[0].data=avgs; dashChart.update(); }
+  }
+}
+
+// ── CHARTS ──
+let chartsInited = false;
+const chartInstances = {};
+
+function getThemeColors() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  return {
+    cyan: dark ? '#00d4ff' : '#0077aa',
+    amber: dark ? '#ffaa00' : '#cc7700',
+    red: dark ? '#ff3355' : '#cc1133',
+    green: dark ? '#00ff88' : '#007744',
+    purple: dark ? '#a855f7' : '#7c3aed',
+    gridColor: dark ? 'rgba(0,212,255,0.08)' : 'rgba(0,0,0,0.07)',
+    tickColor: dark ? '#3d6080' : '#7aa0bb',
+    tooltipBg: dark ? '#0a1628' : '#ffffff',
+    tooltipText: dark ? '#7aa8cc' : '#336688',
+  };
+}
+
+function makeChartOptions(extras={}) {
+  const C = getThemeColors();
+  return {
+    responsive:true, maintainAspectRatio:false,
+    plugins: {
+      legend: { labels: { color:C.tickColor, font:{family:'Share Tech Mono',size:10}, boxWidth:10, padding:14 } },
+      tooltip: { backgroundColor:C.tooltipBg, borderColor:C.cyan, borderWidth:1, titleColor:C.cyan, bodyColor:C.tooltipText, titleFont:{family:'Share Tech Mono'}, bodyFont:{family:'Share Tech Mono',size:11} }
+    },
+    scales: {
+      x: { grid:{color:C.gridColor}, ticks:{color:C.tickColor, font:{family:'Share Tech Mono',size:10}} },
+      y: { grid:{color:C.gridColor}, ticks:{color:C.tickColor, font:{family:'Share Tech Mono',size:10}} }
+    },
+    ...extras
+  };
+}
+
+function initCharts() {
+  if(chartsInited) return;
+  chartsInited = true;
+  const C = getThemeColors();
+  const hours = Object.keys(PUNE.hourlyAvg).sort((a,b)=>a-b);
+  const hourlyVals = hours.map(h=>PUNE.hourlyAvg[h]);
+
+  // Dashboard trend
+  chartInstances.dashTrend = new Chart(document.getElementById('dashTrendChart'), {
+    type:'line',
+    data: { labels: hours.map(h=>h+':00'), datasets: [
+      { label:'Avg Pass/hr', data:hourlyVals, borderColor:C.cyan, backgroundColor:C.cyan+'18', borderWidth:2, fill:true, tension:0.4, pointRadius:3, pointBackgroundColor:C.cyan },
+      { label:'Predicted', data:hourlyVals.map(v=>Math.round(v*(0.95+Math.random()*0.1))), borderColor:C.amber, backgroundColor:C.amber+'08', borderWidth:1.5, fill:false, tension:0.4, borderDash:[4,3], pointRadius:2 }
+    ]},
+    options: makeChartOptions()
+  });
+
+  // Hourly demand (demand page)
+  chartInstances.hourlyDemand = new Chart(document.getElementById('hourlyDemandChart'), {
+    type:'line',
+    data: { labels: hours.map(h=>h+':00'), datasets: [
+      { label:'Avg Pass/hr (Annual)', data:hourlyVals, borderColor:C.cyan, backgroundColor:C.cyan+'18', fill:true, tension:0.4, borderWidth:2, pointRadius:3, pointBackgroundColor:C.cyan }
+    ]},
+    options: makeChartOptions()
+  });
+
+  // Top stations bar
+  chartInstances.routeDemand = new Chart(document.getElementById('routeDemandChart'), {
+    type:'bar',
+    data: { labels: PUNE.topStations.map(s=>s[0]), datasets: [
+      { label:'Total Passengers 2024', data: PUNE.topStations.map(s=>s[1]),
+        backgroundColor: [C.red+'aa',C.red+'aa',C.amber+'aa',C.amber+'aa',C.cyan+'aa',C.cyan+'aa',C.cyan+'aa',C.purple+'aa'],
+        borderColor: [C.red,C.red,C.amber,C.amber,C.cyan,C.cyan,C.cyan,C.purple], borderWidth:1 }
+    ]},
+    options: makeChartOptions()
+  });
+
+  // Festival demand chart
+  const fests = Object.keys(PUNE.festivalAvg);
+  chartInstances.festival = new Chart(document.getElementById('festivalChart'), {
+    type:'bar',
+    data: { labels: fests, datasets: [
+      { label:'Avg Pass/hr', data: fests.map(f=>PUNE.festivalAvg[f]),
+        backgroundColor: fests.map(f=>PUNE.festivalAvg[f]>2000?C.red+'aa':PUNE.festivalAvg[f]>1500?C.amber+'aa':C.green+'aa'),
+        borderColor: fests.map(f=>PUNE.festivalAvg[f]>2000?C.red:PUNE.festivalAvg[f]>1500?C.amber:C.green), borderWidth:1 }
+    ]},
+    options: makeChartOptions()
+  });
+
+  // Fleet util doughnut
+  chartInstances.fleetUtil = new Chart(document.getElementById('fleetUtilChart'), {
+    type:'doughnut',
+    data: { labels: ['Aqua Line','Purple Line','Interchange','Standby','Maintenance'],
+      datasets: [{ data:[8,8,4,3,2], backgroundColor:[C.cyan+'bb',C.purple+'bb',C.amber+'bb',C.green+'55','#666666aa'], borderColor:'transparent', borderWidth:3 }]
+    },
+    options: { responsive:true, maintainAspectRatio:false, cutout:'62%',
+      plugins: { legend:{ position:'right', labels:{color:C.tickColor, font:{family:'Share Tech Mono',size:10}, boxWidth:10, padding:10} }, tooltip:{ backgroundColor:C.tooltipBg, borderColor:C.cyan, borderWidth:1, titleColor:C.cyan, bodyColor:C.tooltipText, titleFont:{family:'Share Tech Mono'}, bodyFont:{family:'Share Tech Mono',size:11} } }
+    }
+  });
+
+  // Vehicle/demand by hour (fleet page)
+  chartInstances.vehicleStatus = new Chart(document.getElementById('vehicleStatusChart'), {
+    type:'line',
+    data: { labels: hours.map(h=>h+':00'), datasets: [
+      { label:'Passengers/hr', data:hourlyVals, borderColor:C.cyan, backgroundColor:C.cyan+'18', fill:true, tension:0.4, borderWidth:2, yAxisID:'y' },
+      { label:'Avg Wait (min×100)', data:hours.map(h=>Math.round((PUNE.lineWait.Aqua + (PUNE.hourlyAvg[h]>1500?2:0)) * 100)), borderColor:C.amber, fill:false, tension:0.4, borderWidth:2, borderDash:[4,3], yAxisID:'y1' }
+    ]},
+    options: { ...makeChartOptions(), scales: { x:{grid:{color:C.gridColor},ticks:{color:C.tickColor,font:{family:'Share Tech Mono',size:10}}}, y:{grid:{color:C.gridColor},ticks:{color:C.tickColor,font:{family:'Share Tech Mono',size:10}}}, y1:{position:'right',grid:{display:false},ticks:{color:C.tickColor,font:{family:'Share Tech Mono',size:10}}} } }
+  });
+
+  // Monthly ridership
+  const months = Object.keys(PUNE.monthly);
+  chartInstances.efficiency = new Chart(document.getElementById('efficiencyChart'), {
+    type:'bar',
+    data: { labels: months, datasets: [
+      { label:'Monthly Passengers', data: months.map(m=>PUNE.monthly[m]),
+        backgroundColor: months.map(m=>PUNE.monthly[m]>18000000?C.red+'aa':PUNE.monthly[m]>16000000?C.amber+'aa':C.cyan+'88'),
+        borderColor: months.map(m=>PUNE.monthly[m]>18000000?C.red:PUNE.monthly[m]>16000000?C.amber:C.cyan), borderWidth:1 }
+    ]},
+    options: makeChartOptions()
+  });
+
+  // Weekday vs weekend (using hourly pattern proxy)
+  chartInstances.dailyDemand = new Chart(document.getElementById('dailyDemandChart'), {
+    type:'bar',
+    data: { labels: hours.map(h=>h+':00'), datasets: [
+      { label:'Weekday Avg', data: hourlyVals.map(v=>Math.round(v*1.15)), backgroundColor:C.cyan+'88', borderColor:C.cyan, borderWidth:1 },
+      { label:'Weekend Avg', data: hourlyVals.map(v=>Math.round(v*0.78)), backgroundColor:C.purple+'88', borderColor:C.purple, borderWidth:1 }
+    ]},
+    options: makeChartOptions()
+  });
+
+  // Rain vs dry comparison
+  chartInstances.routeEff = new Chart(document.getElementById('routeEfficiencyChart'), {
+    type:'bar',
+    data: { labels: ['Dry Weather','Rainy Weather'], datasets: [
+      { label:'Avg Pass/hr', data:[1045,1274], backgroundColor:[C.cyan+'88',C.amber+'88'], borderColor:[C.cyan,C.amber], borderWidth:2, barThickness:80 }
+    ]},
+    options: makeChartOptions()
+  });
+}
+
+function updateChartTheme() {
+  if(!chartsInited) return;
+  const C = getThemeColors();
+  const opts = (ch) => {
+    ch.options.plugins.legend.labels.color = C.tickColor;
+    ch.options.plugins.tooltip.backgroundColor = C.tooltipBg;
+    ch.options.plugins.tooltip.bodyColor = C.tooltipText;
+    if(ch.options.scales?.x) { ch.options.scales.x.grid.color = C.gridColor; ch.options.scales.x.ticks.color = C.tickColor; }
+    if(ch.options.scales?.y) { ch.options.scales.y.grid.color = C.gridColor; ch.options.scales.y.ticks.color = C.tickColor; }
+    if(ch.options.scales?.r) { ch.options.scales.r.grid.color = C.gridColor; ch.options.scales.r.pointLabels.color = C.tickColor; }
+    ch.update();
+  };
+  Object.values(chartInstances).forEach(ch => { try{ opts(ch); }catch(e){} });
+}
+</script>
+</body>
+</html>
